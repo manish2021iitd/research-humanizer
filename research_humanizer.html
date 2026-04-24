@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research Paper Humanizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #f8f7f4; color: #1a1a1a; min-height: 100vh; }
+  
+  header { background: #1a2744; color: white; padding: 1.5rem 2rem; display: flex; align-items: center; gap: 1rem; }
+  header h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: 0.02em; }
+  header p { font-size: 0.8rem; opacity: 0.7; font-family: Arial, sans-serif; margin-top: 2px; }
+  .logo { width: 40px; height: 40px; background: #c9a84c; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: bold; color: #1a2744; font-family: Georgia, serif; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+
+  .upload-zone { border: 2px dashed #b0a898; border-radius: 10px; background: white; padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 1.5rem; }
+  .upload-zone:hover, .upload-zone.drag { border-color: #1a2744; background: #f0eee8; }
+  .upload-zone input { display: none; }
+  .upload-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+  .upload-zone h2 { font-size: 1.1rem; color: #1a2744; margin-bottom: 0.5rem; }
+  .upload-zone p { font-size: 0.85rem; color: #888; font-family: Arial, sans-serif; }
+  .file-badge { display: inline-flex; align-items: center; gap: 8px; background: #e8f0e0; border: 1px solid #b8d4a0; border-radius: 20px; padding: 6px 14px; font-size: 0.82rem; font-family: Arial, sans-serif; color: #3a6e1a; margin-top: 1rem; }
+
+  .controls { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap; }
+  .btn { font-family: Arial, sans-serif; font-size: 0.88rem; padding: 10px 22px; border-radius: 6px; border: none; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+  .btn-primary { background: #1a2744; color: white; }
+  .btn-primary:hover { background: #243560; }
+  .btn-primary:disabled { background: #999; cursor: not-allowed; }
+  .btn-secondary { background: white; color: #1a2744; border: 1.5px solid #1a2744; }
+  .btn-secondary:hover { background: #f0eee8; }
+  .btn-gold { background: #c9a84c; color: #1a2744; }
+  .btn-gold:hover { background: #b8962e; color: white; }
+
+  .progress-bar { height: 4px; background: #e0ddd6; border-radius: 2px; overflow: hidden; margin-bottom: 1.5rem; display: none; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #1a2744, #c9a84c); width: 0%; transition: width 0.4s; border-radius: 2px; }
+  .status-msg { font-family: Arial, sans-serif; font-size: 0.82rem; color: #666; margin-bottom: 0.5rem; display: none; }
+
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 700px) { .columns { grid-template-columns: 1fr; } }
+
+  .panel { background: white; border-radius: 10px; border: 1px solid #ddd8ce; overflow: hidden; }
+  .panel-header { background: #1a2744; color: white; padding: 0.75rem 1.2rem; display: flex; align-items: center; justify-content: space-between; }
+  .panel-header h3 { font-size: 0.9rem; font-weight: 500; font-family: Arial, sans-serif; }
+  .panel-badge { font-size: 0.72rem; background: rgba(255,255,255,0.15); padding: 3px 8px; border-radius: 10px; font-family: Arial, sans-serif; }
+  .panel-body { padding: 1.2rem; min-height: 300px; max-height: 500px; overflow-y: auto; font-size: 0.9rem; line-height: 1.8; color: #2a2a2a; white-space: pre-wrap; word-wrap: break-word; }
+  .panel-body.empty { color: #bbb; font-family: Arial, sans-serif; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .panel-footer { border-top: 1px solid #eee; padding: 0.75rem 1.2rem; display: flex; gap: 0.75rem; }
+
+  .download-bar { background: white; border: 1px solid #ddd8ce; border-radius: 10px; padding: 1rem 1.2rem; margin-top: 1.5rem; display: none; align-items: center; justify-content: space-between; flex-wrap: gap; }
+  .download-bar .label { font-family: Arial, sans-serif; font-size: 0.85rem; color: #555; }
+  .download-btns { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff3; border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 6px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .chunk-progress { font-family: Arial, sans-serif; font-size: 0.78rem; color: #888; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">R</div>
+  <div>
+    <h1>Research Paper Humanizer</h1>
+    <p>Transform AI-written text into natural, academic prose</p>
+  </div>
+</header>
+
+<main>
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".pdf,.docx,.txt">
+    <div class="upload-icon">📄</div>
+    <h2>Upload your research paper</h2>
+    <p>Drag & drop or click to browse &nbsp;·&nbsp; PDF, DOCX, TXT supported</p>
+    <div id="fileBadge" style="display:none"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="humanizeBtn" disabled>Humanize Paper</button>
+    <button class="btn btn-secondary" id="clearBtn">Clear</button>
+    <span class="chunk-progress" id="chunkInfo"></span>
+  </div>
+
+  <div class="status-msg" id="statusMsg"></div>
+  <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="columns">
+    <div class="panel">
+      <div class="panel-header">
+        <h3>Original Text</h3>
+        <span class="panel-badge" id="origWords">0 words</span>
+      </div>
+      <div class="panel-body empty" id="origPanel">Upload a paper to see the original text here.</div>
+      <div class="panel-footer">
+        <button class="btn btn-secondary" onclick="copyText('orig')" style="font-size:0.8rem;padding:6px 14px">Copy</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header" style="background:#2e4a1e;">
+        <h3>Humanized Text</h3>
+        <span class="panel-badge" id="humanWords">0 words</span>
+      </div>
+      <div class="panel-body empty" id="humanPanel">Humanized version will appear here after processing.</div>
+      <div class="panel-footer">
+        <button class="btn btn-secondary" onclick="copyText('human')" style="font-size:0.8rem;padding:6px 14px">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="download-bar" id="downloadBar">
+    <span class="label">Download humanized paper as:</span>
+    <div class="download-btns">
+      <button class="btn btn-secondary" onclick="downloadTxt()">Plain Text (.txt)</button>
+      <button class="btn btn-gold" onclick="downloadDocx()">Word Document (.docx)</button>
+    </div>
+  </div>
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let origText = '', humanText = '';
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const humanizeBtn = document.getElementById('humanizeBtn');
+const origPanel = document.getElementById('origPanel');
+const humanPanel = document.getElementById('humanPanel');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const statusMsg = document.getElementById('statusMsg');
+const downloadBar = document.getElementById('downloadBar');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+async function handleFile(file) {
+  if (!file) return;
+  showStatus('Reading file...');
+  try {
+    if (file.name.endsWith('.txt')) {
+      origText = await file.text();
+    } else if (file.name.endsWith('.pdf')) {
+      origText = await extractPDF(file);
+    } else if (file.name.endsWith('.docx')) {
+      origText = await extractDOCX(file);
+    } else {
+      alert('Unsupported format. Please upload PDF, DOCX, or TXT.'); return;
+    }
+    origText = origText.replace(/\r\n/g, '\n').trim();
+    showOriginal(origText);
+    document.getElementById('fileBadge').innerHTML = `<span style="font-size:1rem">✅</span> ${file.name}`;
+    document.getElementById('fileBadge').style.display = 'inline-flex';
+    humanizeBtn.disabled = false;
+    hideStatus();
+  } catch(e) {
+    alert('Error reading file: ' + e.message);
+    hideStatus();
+  }
+}
+
+async function extractPDF(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map(s => s.str).join(' ') + '\n';
+  }
+  return text;
+}
+
+async function extractDOCX(file) {
+  const buf = await file.arrayBuffer();
+  const result = await mammoth.extractRawText({ arrayBuffer: buf });
+  return result.value;
+}
+
+function showOriginal(text) {
+  origPanel.classList.remove('empty');
+  origPanel.textContent = text;
+  document.getElementById('origWords').textContent = countWords(text) + ' words';
+}
+
+function countWords(t) { return t.trim().split(/\s+/).filter(w => w).length; }
+
+function showStatus(msg) {
+  statusMsg.style.display = 'block';
+  statusMsg.textContent = msg;
+  progressBar.style.display = 'block';
+}
+function hideStatus() { statusMsg.style.display = 'none'; }
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  origText = ''; humanText = '';
+  origPanel.className = 'panel-body empty'; origPanel.textContent = 'Upload a paper to see the original text here.';
+  humanPanel.className = 'panel-body empty'; humanPanel.textContent = 'Humanized version will appear here after processing.';
+  document.getElementById('origWords').textContent = '0 words';
+  document.getElementById('humanWords').textContent = '0 words';
+  progressBar.style.display = 'none'; progressFill.style.width = '0%';
+  hideStatus(); downloadBar.style.display = 'none';
+  humanizeBtn.disabled = true;
+  document.getElementById('fileBadge').style.display = 'none';
+  document.getElementById('chunkInfo').textContent = '';
+  fileInput.value = '';
+});
+
+humanizeBtn.addEventListener('click', async () => {
+  if (!origText) return;
+  humanizeBtn.disabled = true;
+  humanizeBtn.innerHTML = '<span class="spinner"></span>Processing...';
+  humanText = '';
+  humanPanel.classList.remove('empty');
+  humanPanel.textContent = '';
+  downloadBar.style.display = 'none';
+
+  const CHUNK = 2500;
+  const chunks = splitIntoChunks(origText, CHUNK);
+  const total = chunks.length;
+  let results = [];
+
+  showStatus(`Processing ${total} section${total>1?'s':''}...`);
+
+  for (let i = 0; i < chunks.length; i++) {
+    document.getElementById('chunkInfo').textContent = `Section ${i+1} of ${total}`;
+    setProgress(((i) / total) * 90);
+    statusMsg.textContent = `Humanizing section ${i+1} of ${total}...`;
+    try {
+      const result = await humanizeChunk(chunks[i], i===0, i===chunks.length-1);
+      results.push(result);
+      humanText = results.join('\n\n');
+      humanPanel.textContent = humanText;
+      document.getElementById('humanWords').textContent = countWords(humanText) + ' words';
+    } catch(e) {
+      results.push('[Error processing section ' + (i+1) + ': ' + e.message + ']');
+    }
+  }
+
+  setProgress(100);
+  statusMsg.textContent = 'Humanization complete!';
+  document.getElementById('chunkInfo').textContent = '';
+  humanizeBtn.disabled = false;
+  humanizeBtn.innerHTML = 'Humanize Again';
+  downloadBar.style.display = 'flex';
+  setTimeout(() => { progressBar.style.display = 'none'; progressFill.style.width = '0%'; hideStatus(); }, 2000);
+});
+
+function setProgress(pct) { progressFill.style.width = pct + '%'; }
+
+function splitIntoChunks(text, maxWords) {
+  const paragraphs = text.split(/\n{2,}/);
+  const chunks = []; let cur = '';
+  for (const para of paragraphs) {
+    if (countWords(cur + '\n\n' + para) > maxWords && cur) {
+      chunks.push(cur.trim()); cur = para;
+    } else { cur = cur ? cur + '\n\n' + para : para; }
+  }
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks.length ? chunks : [text];
+}
+
+async function humanizeChunk(text, isFirst, isLast) {
+  const systemPrompt = `You are an expert academic editor who rewrites AI-generated research text so it reads as naturally written by a human scholar. Your goal is to make the text completely undetectable by AI detection tools used by international journal publishers.
+
+Follow these rules strictly:
+1. Maintain formal academic register and discipline-specific terminology.
+2. Vary sentence length naturally — mix short punchy sentences with longer complex ones.
+3. Replace robotic patterns: avoid starting sentences with "Additionally", "Furthermore", "Moreover", "It is worth noting", "It is important to".
+4. Use natural academic transitions that vary in placement (mid-sentence, end of clause, not just sentence-start).
+5. Introduce subtle rhetorical features of human writing: hedging language, epistemic stance markers, occasional rhetorical questions where appropriate.
+6. Preserve all citations, references, technical terms, abbreviations, equations, and numerical data exactly as-is.
+7. Avoid repetitive passive voice — balance active and passive naturally.
+8. Do NOT add new content, opinions, or fabricated citations. Only rephrase.
+9. Output only the rewritten text — no commentary, no preamble, no labels.
+10. Match the output length approximately to the input length.`;
+
+  const userPrompt = `Rewrite the following research paper section so it reads as naturally human-written academic prose, undetectable by AI detection tools. Preserve all citations, data, and technical terms exactly.\n\n${text}`;
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }]
+    })
+  });
+  if (!resp.ok) { const e = await resp.json(); throw new Error(e.error?.message || resp.statusText); }
+  const data = await resp.json();
+  return data.content.map(b => b.text || '').join('');
+}
+
+function copyText(which) {
+  const txt = which === 'orig' ? origText : humanText;
+  if (!txt) return;
+  navigator.clipboard.writeText(txt).then(() => alert('Copied to clipboard!')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    alert('Copied to clipboard!');
+  });
+}
+
+function downloadTxt() {
+  if (!humanText) return;
+  const blob = new Blob([humanText], { type: 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'humanized_paper.txt'; a.click();
+}
+
+function downloadDocx() {
+  if (!humanText) { alert('No humanized text available.'); return; }
+  const lines = humanText.split('\n');
+  const xmlParas = lines.map(line => {
+    if (!line.trim()) return '<w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
+    const escaped = line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return `<w:p><w:pPr><w:spacing w:after="120"/><w:jc w:val="both"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">${escaped}</w:t></w:r></w:p>`;
+  }).join('');
+
+  const docxml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<w:body>${xmlParas}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`;
+
+  const relsxml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const appRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+
+  const s = str => new TextEncoder().encode(str);
+  buildZip({ '[Content_Types].xml': s(contentTypes), '_rels/.rels': s(appRels), 'word/document.xml': s(docxml), 'word/_rels/document.xml.rels': s(relsxml) });
+}
+
+function buildZip(files) {
+  const parts = []; let offset = 0;
+  const centralDir = []; const enc = new TextEncoder();
+  const crc32 = data => {
+    let crc = 0xFFFFFFFF;
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = (c&1)?(0xEDB88320^(c>>>1)):(c>>>1); table[i]=c; }
+    for (let i = 0; i < data.length; i++) crc = table[(crc^data[i])&0xFF]^(crc>>>8);
+    return (crc^0xFFFFFFFF)>>>0;
+  };
+  const u16 = n => [n&0xFF,(n>>8)&0xFF];
+  const u32 = n => [n&0xFF,(n>>8)&0xFF,(n>>16)&0xFF,(n>>24)&0xFF];
+  for (const [name, data] of Object.entries(files)) {
+    const nameBytes = enc.encode(name);
+    const crc = crc32(data);
+    const local = new Uint8Array([0x50,0x4B,0x03,0x04,20,0,...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(nameBytes.length),...u16(0),...nameBytes,...data]);
+    centralDir.push({ nameBytes, crc, size: data.length, offset });
+    parts.push(local); offset += local.length;
+  }
+  const cdStart = offset;
+  const cdParts = centralDir.map(({nameBytes,crc,size,offset:off}) => new Uint8Array([0x50,0x4B,0x01,0x02,20,0,20,0,...[0,0],...[0,0],...[0,0],...[0,0],...(()=>{const u16=(n)=>[n&0xFF,(n>>8)&0xFF],u32=(n)=>[n&0xFF,(n>>8)&0xFF,(n>>16)&0xFF,(n>>24)&0xFF];return[...u32(crc),...u32(size),...u32(size),...u16(nameBytes.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off),...nameBytes]})()]));
+  const cdSize = cdParts.reduce((a,b)=>a+b.length,0);
+  const eocd = new Uint8Array([0x50,0x4B,0x05,0x06,0,0,0,0,...(()=>{const u16=(n)=>[n&0xFF,(n>>8)&0xFF],u32=(n)=>[n&0xFF,(n>>8)&0xFF,(n>>16)&0xFF,(n>>24)&0xFF];return[...u16(centralDir.length),...u16(centralDir.length),...u32(cdSize),...u32(cdStart),...u16(0)]})()]);
+  const all = [...parts,...cdParts,eocd];
+  const total = all.reduce((a,b)=>a+b.length,0);
+  const out = new Uint8Array(total); let pos=0;
+  for (const p of all){out.set(p,pos);pos+=p.length;}
+  const blob = new Blob([out],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='humanized_paper.docx'; a.click();
+}
+</script>
+</body>
+</html>
